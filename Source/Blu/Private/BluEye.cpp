@@ -159,7 +159,7 @@ void UBluEye::DestroyTexture()
 	bValidTexture = false;
 }
 
-void UBluEye::TextureUpdate(const void *Buffer, FUpdateTextureRegion2D *UpdateRegions, uint32  RegionCount)
+void UBluEye::TextureUpdate(const void *Buffer, FUpdateTextureRegion2D *UpdateRegions, uint32 RegionCount, int32 InWidth, int32 InHeight)
 {
 	if (!Browser || !bEnabled)
 	{
@@ -174,16 +174,25 @@ void UBluEye::TextureUpdate(const void *Buffer, FUpdateTextureRegion2D *UpdateRe
 			UE_LOG(LogBlu, Warning, TEXT("No Texture Data Buffer"))
 			return;
 		}
-	 
+
+		// Use the dimensions CEF just handed us (Buffer is exactly InWidth*InHeight*4 bytes).
+		// Previously this code used Settings.ViewSize, which can be mutated by a concurrent
+		// ResizeBrowser() call between OnPaint and here — causing a memcpy over-read of the CEF
+		// buffer when the sizes diverge (crash in multi-client PIE).
+		if (InWidth <= 0 || InHeight <= 0)
+		{
+			return;
+		}
+
 		FUpdateTextureRegionsData* RegionData = new FUpdateTextureRegionsData;
 		RegionData->Texture2DResource = (FTextureResource*)Texture->GetResource();
 		RegionData->NumRegions = RegionCount;
 		RegionData->SrcBpp = 4;
-		RegionData->SrcPitch = int32(Settings.ViewSize.X) * 4;
+		RegionData->SrcPitch = InWidth * 4;
 		RegionData->Regions = UpdateRegions;
 
 		//We need to copy this memory or it might get uninitialized
-		RegionData->SrcData.SetNumUninitialized(RegionData->SrcPitch * int32(Settings.ViewSize.Y));
+		RegionData->SrcData.SetNumUninitialized(RegionData->SrcPitch * InHeight);
 		FPlatformMemory::Memcpy(RegionData->SrcData.GetData(), Buffer, RegionData->SrcData.Num());
 
 		ENQUEUE_RENDER_COMMAND(UpdateBLUICommand)(
@@ -344,7 +353,7 @@ UTexture2D* UBluEye::ResizeBrowser(const int32 NewWidth, const int32 NewHeight)
 	// Set our new Width and Height
 	Settings.ViewSize.X = NewWidth;
 	Settings.ViewSize.Y = NewHeight;
-	
+
 	// Update our render handler
 	Renderer->Width = NewWidth;
 	Renderer->Height = NewHeight;

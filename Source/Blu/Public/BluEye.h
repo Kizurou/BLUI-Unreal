@@ -220,7 +220,11 @@ public:
 	//UFUNCTION(BlueprintCallable, Category = "Blu")
 	UTexture2D* CropWindow(const int32 Y, const int32 X, const int32 NewWidth, const int32 NewHeight);
 
-	void TextureUpdate(const void* Buffer, FUpdateTextureRegion2D * UpdateRegions, uint32  RegionCount);
+	// InWidth/InHeight are the authoritative dimensions of the Buffer CEF just handed us (from
+	// RenderHandler::OnPaint). We size the memcpy against these — NOT against Settings.ViewSize —
+	// so a ResizeBrowser() call between CEF's OnPaint and this TextureUpdate cannot cause an
+	// over-read. See [BLUI-DIAG] in this file + RenderHandler.cpp for the race details.
+	void TextureUpdate(const void* Buffer, FUpdateTextureRegion2D * UpdateRegions, uint32 RegionCount, int32 InWidth, int32 InHeight);
 
 	void BeginDestroy() override;
 

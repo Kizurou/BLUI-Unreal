@@ -29,8 +29,11 @@ void RenderHandler::OnPaint(CefRefPtr<CefBrowser> Browser, PaintElementType Type
 		RegionIndex++;
 	}
 
-	// Trigger our parent UIs Texture to update
-	ParentUI->TextureUpdate(Buffer, UpdateRegions, DirtyRects.size());
+	// Pass CEF's authoritative InWidth/InHeight so TextureUpdate sizes its memcpy against the
+	// actual buffer CEF delivered, not against the (potentially-just-mutated) Settings.ViewSize.
+	// Without this, a ResizeBrowser() call between OnPaint and TextureUpdate causes an over-read
+	// of the CEF buffer (crash in multi-client PIE where 3 BluEye instances resize concurrently).
+	ParentUI->TextureUpdate(Buffer, UpdateRegions, DirtyRects.size(), InWidth, InHeight);
 }
 
 void BrowserClient::OnAfterCreated(CefRefPtr<CefBrowser> Browser)
